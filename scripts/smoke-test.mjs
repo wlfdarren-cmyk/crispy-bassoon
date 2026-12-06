@@ -30,6 +30,13 @@ function check(name, cond, extra = '') {
 
 const j = (r) => { try { return JSON.parse(r.body.toString()); } catch { return null; } };
 
+// --- Health & RTC
+const health = await req('GET', '/api/health');
+check('health 200 sans auth', health.status === 200 && j(health)?.ok === true);
+
+const rtcNoAuth = await req('GET', '/api/rtc');
+check('rtc sans token 401', rtcNoAuth.status === 401);
+
 // --- Auth
 const reg1 = await req('POST', '/api/auth/register', { body: JSON.stringify({ username: 'alice', password: 'password1' }) });
 check('register alice 201', reg1.status === 201, `status=${reg1.status} ${reg1.body}`);
@@ -50,6 +57,9 @@ check('bad login 401', badlogin.status === 401);
 
 const me = await req('GET', '/api/auth/me', { token: token1 });
 check('me returns alice', me.status === 200 && j(me)?.user?.username === 'alice');
+
+const rtc = await req('GET', '/api/rtc', { token: token1 });
+check('rtc renvoie iceServers', rtc.status === 200 && Array.isArray(j(rtc)?.iceServers) && j(rtc).iceServers.length >= 1, JSON.stringify(j(rtc)));
 
 // --- Rooms & messages
 const rooms = await req('GET', '/api/rooms', { token: token1 });

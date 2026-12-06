@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
-import { RTC_CONFIG } from '../webrtc.js';
+import { getRtcConfig, RTC_FALLBACK } from '../webrtc.js';
 
 export default function LiveBroadcaster({ onClose }) {
   const [title, setTitle] = useState('');
@@ -12,6 +12,13 @@ export default function LiveBroadcaster({ onClose }) {
   const previewRef = useRef(null);
   const streamRef = useRef(null);
   const peersRef = useRef(new Map());
+  const rtcConfigRef = useRef(null);
+
+  useEffect(() => {
+    getRtcConfig().then((config) => {
+      rtcConfigRef.current = config;
+    });
+  }, []);
 
   useEffect(() => {
     const socket = getSocket();
@@ -19,7 +26,7 @@ export default function LiveBroadcaster({ onClose }) {
     function createPeer(watcherId) {
       const stream = streamRef.current;
       if (!stream) return;
-      const pc = new RTCPeerConnection(RTC_CONFIG);
+      const pc = new RTCPeerConnection(rtcConfigRef.current || RTC_FALLBACK);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
       pc.onicecandidate = (e) => {
         if (e.candidate) {

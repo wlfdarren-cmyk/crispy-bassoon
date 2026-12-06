@@ -24,6 +24,26 @@ app.use(express.json());
 app.use('/api/auth', authRoutes);
 app.use('/api/videos', createVideoRoutes(io));
 
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
+app.get('/api/rtc', requireAuth, (_req, res) => {
+  const iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
+  const turnUrls = (process.env.TURN_URLS || '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter(Boolean);
+  if (turnUrls.length) {
+    iceServers.push({
+      urls: turnUrls,
+      username: process.env.TURN_USERNAME || undefined,
+      credential: process.env.TURN_CREDENTIAL || undefined,
+    });
+  }
+  res.json({ iceServers });
+});
+
 app.get('/api/rooms', requireAuth, (_req, res) => {
   res.json({ rooms: ROOMS });
 });

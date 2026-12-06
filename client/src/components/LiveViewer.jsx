@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getSocket } from '../socket.js';
-import { RTC_CONFIG } from '../webrtc.js';
+import { getRtcConfig } from '../webrtc.js';
 
 export default function LiveViewer({ liveId, onClose }) {
   const [state, setState] = useState('connecting');
@@ -23,7 +23,8 @@ export default function LiveViewer({ liveId, onClose }) {
     });
 
     const onOffer = async ({ from, sdp }) => {
-      const pc = new RTCPeerConnection(RTC_CONFIG);
+      const config = await getRtcConfig();
+      const pc = new RTCPeerConnection(config);
       pcRef.current = pc;
       pc.ontrack = (e) => {
         if (videoRef.current) {
