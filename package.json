@@ -1,0 +1,19 @@
+{
+  "name": "crispy-bassoon",
+  "version": "0.1.0",
+  "description": "Streaming musical sans publicité pour les artistes du Bénin",
+  "type": "commonjs",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.0.2"
+  },
+  "license": "MIT"
+}
