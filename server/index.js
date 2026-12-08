@@ -8,6 +8,7 @@ const multer = require('multer');
 
 const { statements } = require('./db');
 const { hashPassword, verifyPassword, issueToken, requireAuth } = require('./auth');
+const { ensureHls, resolveHlsFile } = require('./hls');
 
 const PORT = Number(process.env.PORT || 3000);
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
@@ -32,6 +33,9 @@ const upload = multer({
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
+app.get('/vendor/hls.js', (_req, res) => {
+  res.sendFile(require.resolve('hls.js/dist/hls.min.js'));
+});
 
 const api = express.Router();
 
@@ -143,6 +147,34 @@ api.get('/stream/:trackId', (req, res) => {
     res.writeHead(200, { ...headers, 'Content-Length': size });
     fs.createReadStream(filePath).pipe(res);
   }
+});
+
+api.get('/hls/:trackId/*splat', (req, res) => {
+  const track = statements.trackById.get(Number(req.params.trackId));
+  if (!track) {
+    res.status(404).json({ error: 'Morceau introuvable' });
+    return;
+  }
+  const filePath = path.join(UPLOAD_DIR, track.filename);
+  if (!filePath.startsWith(UPLOAD_DIR) || !fs.existsSync(filePath)) {
+    res.status(404).json({ error: 'Fichier audio indisponible' });
+    return;
+  }
+  const splat = Array.isArray(req.params.splat) ? req.params.splat.join('/') : req.params.splat;
+  ensureHls(track.id, filePath)
+    .then(() => {
+      const resolved = resolveHlsFile(track.id, splat);
+      if (!resolved) {
+        res.status(404).json({ error: 'Fichier HLS introuvable' });
+        return;
+      }
+      const isSegment = resolved.endsWith('.ts');
+      res.set('Cache-Control', isSegment ? 'public, max-age=31536000, immutable' : 'no-cache');
+      res.sendFile(resolved);
+    })
+    .catch((err) => {
+      res.status(err.status || 500).json({ error: err.message });
+    });
 });
 
 api.use((err, _req, res, _next) => {

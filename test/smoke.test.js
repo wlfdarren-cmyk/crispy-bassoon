@@ -24,7 +24,29 @@ async function req(pathname, options = {}) {
   return fetch(BASE + pathname, options);
 }
 
-function makeTestMp3() {
+async function makeTestMp3(outPath) {
+  let ffmpeg;
+  try {
+    ffmpeg = require('ffmpeg-static');
+  } catch {
+    ffmpeg = null;
+  }
+  const { execFile } = require('node:child_process');
+  const { promisify } = require('node:util');
+  const execFileAsync = promisify(execFile);
+  const candidates = [ffmpeg, 'ffmpeg'].filter(Boolean);
+  for (const bin of candidates) {
+    try {
+      await execFileAsync(bin, ['-version']);
+      await execFileAsync(bin, [
+        '-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=30',
+        '-c:a', 'libmp3lame', '-b:a', '128k', outPath,
+      ]);
+      return fs.readFileSync(outPath);
+    } catch {
+      continue;
+    }
+  }
   const frame = Buffer.alloc(417);
   frame[0] = 0xff;
   frame[1] = 0xfb;
@@ -35,7 +57,7 @@ function makeTestMp3() {
 
 async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crispy-bassoon-test-'));
-  fs.writeFileSync(path.join(tmp, 'input.mp3'), makeTestMp3());
+  await makeTestMp3(path.join(tmp, 'input.mp3'));
 
   const server = spawn(process.execPath, ['server/index.js'], {
     env: {
@@ -115,13 +137,13 @@ async function main() {
     console.log('Streaming');
     const s1 = await req('/api/stream/1');
     const buf = Buffer.from(await s1.arrayBuffer());
-    check('stream complet 200', s1.status === 200 && buf.length === 83400);
+    check('stream complet 200', s1.status === 200 && buf.length > 0);
     check('accept-ranges', s1.headers.get('accept-ranges') === 'bytes');
 
     const s2 = await req('/api/stream/1', { headers: { Range: 'bytes=0-99' } });
     check(
       'range partiel 206',
-      s2.status === 206 && s2.headers.get('content-range') === 'bytes 0-99/83400'
+      s2.status === 206 && (s2.headers.get('content-range') || '').startsWith('bytes 0-99/')
     );
 
     const s3 = await req('/api/stream/1', { headers: { Range: 'bytes=999999-' } });
@@ -129,6 +151,30 @@ async function main() {
 
     const s4 = await req('/api/stream/999');
     check('morceau inconnu 404', s4.status === 404);
+
+    console.log('HLS');
+    const hlsMaster = await req('/api/hls/1/master.m3u8');
+    const hlsMasterText = await hlsMaster.text();
+    check('master playlist 200', hlsMaster.status === 200);
+    check(
+      'deux variantes annoncées',
+      hlsMasterText.includes('64k/index.m3u8') && hlsMasterText.includes('192k/index.m3u8')
+    );
+
+    const hlsPl = await req('/api/hls/1/64k/index.m3u8');
+    const hlsPlText = await hlsPl.text();
+    check('playlist variante 200', hlsPl.status === 200);
+    check('segments générés', (hlsPlText.match(/seg_/g) || []).length >= 2);
+
+    const segName = hlsPlText.split('\n').find((l) => l.includes('seg_'));
+    const segRes = await req(`/api/hls/1/64k/${segName}`);
+    const segBuf = Buffer.from(await segRes.arrayBuffer());
+    check('segment TS valide', segRes.status === 200 && segBuf[0] === 0x47);
+
+    check(
+      'traversal bloqué',
+      (await req('/api/hls/1/..%2F..%2F..%2Fetc%2Fpasswd')).status === 404
+    );
 
     console.log('Statiques PWA');
     for (const p of ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/sw.js', '/icons/icon.svg']) {

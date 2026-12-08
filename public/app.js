@@ -44,6 +44,7 @@ $('#tab-artist').addEventListener('click', () => showTab('artist'));
 /* ---------- Player ---------- */
 
 const audio = $('#audio');
+let hls = null;
 
 function playTrack(tracks, index) {
   const track = tracks[index];
@@ -53,8 +54,35 @@ function playTrack(tracks, index) {
   $('#player').hidden = false;
   $('#player-title').textContent = track.title;
   $('#player-artist').textContent = track.artist_name || '';
-  audio.src = streamUrl(track.id);
+  attachSource(track.id);
   audio.play().catch(() => {});
+}
+
+function attachSource(trackId) {
+  if (hls) {
+    hls.destroy();
+    hls = null;
+  }
+  const hlsUrl = `/api/hls/${trackId}/master.m3u8`;
+  const nativeHls = audio.canPlayType('application/vnd.apple.mpegurl');
+  if (window.Hls && window.Hls.isSupported()) {
+    hls = new Hls({ maxBufferLength: 20 });
+    hls.loadSource(hlsUrl);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {});
+    hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (data.fatal) {
+        hls.destroy();
+        hls = null;
+        audio.src = streamUrl(trackId);
+        audio.play().catch(() => {});
+      }
+    });
+    hls.attachMedia(audio);
+  } else if (nativeHls) {
+    audio.src = hlsUrl;
+  } else {
+    audio.src = streamUrl(trackId);
+  }
 }
 
 audio.addEventListener('ended', () => {
