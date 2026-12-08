@@ -46,7 +46,7 @@ musicRouter.post('/artists/register', async (req, res) => {
     );
     res.status(201).json({ token: issueToken(Number(result.lastInsertRowid)), artistId: Number(result.lastInsertRowid) });
   } catch (err) {
-    if (String(err.message).includes('UNIQUE')) {
+    if (/UNIQUE constraint|duplicate key/i.test(String(err.message)) || err?.code === '23505') {
       res.status(409).json({ error: 'Cet email est déjà inscrit' });
       return;
     }
