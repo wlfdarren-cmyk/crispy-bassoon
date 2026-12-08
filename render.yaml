@@ -7,13 +7,35 @@ services:
     envVars:
       - key: JWT_SECRET
         generateValue: true
+      - key: MUSIC_AUTH_SECRET
+        generateValue: true
       - key: TURN_URLS
         sync: false
       - key: TURN_USERNAME
         sync: false
       - key: TURN_CREDENTIAL
         sync: false
+      # Paiements FedaPay (MTN MoMo, Moov Money) — laisser vide pour désactiver
+      - key: FEDAPAY_SECRET_KEY
+        sync: false
+      - key: FEDAPAY_WEBHOOK_SECRET
+        sync: false
+      - key: FEDAPAY_CALLBACK_URL
+        sync: false
+      # Stockage audio S3/Cloudflare R2 (optionnel — défaut : disque persistant)
+      - key: STORAGE_DRIVER
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_REGION
+        sync: false
     disk:
       name: data
       mountPath: /app/data
-      sizeGB: 1
+      sizeGB: 5

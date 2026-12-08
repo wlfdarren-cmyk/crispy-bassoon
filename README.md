@@ -55,6 +55,12 @@ docker build -t crispy-bassoon .
 docker run -p 3000:3000 -v crispy-data:/app/data crispy-bassoon
 ```
 
+L'image est basée sur Debian slim (glibc) : le transcodage HLS via `ffmpeg-static` fonctionne en production.
+
+### Render
+
+`render.yaml` est prêt pour un déploiement Blueprint : disque persistant `/app/data` (base SQLite, audio, HLS), secrets `JWT_SECRET` et `MUSIC_AUTH_SECRET` générés automatiquement. Variables à renseigner dans le dashboard : `FEDAPAY_SECRET_KEY`, `FEDAPAY_WEBHOOK_SECRET`, `FEDAPAY_CALLBACK_URL` (paiements) et les variables `S3_*` + `STORAGE_DRIVER=s3` si vous utilisez Cloudflare R2 (sinon le disque persistant est utilisé).
+
 ### Render
 
 Un blueprint [`render.yaml`](render.yaml) est fourni : « New + » → « Blueprint » sur le dépôt,
