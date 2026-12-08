@@ -134,6 +134,24 @@ button[type="submit"] {
 }
 button[type="submit"]:hover { filter: brightness(1.1); }
 
+.premium-box {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 8px;
+}
+.premium-box form { max-width: none; padding: 0; border: none; background: none; }
+.premium-box h2 { margin-top: 0; }
+.premium-box select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .error { color: var(--danger); font-size: 0.85rem; }
 .status-ok { color: var(--accent-2); }

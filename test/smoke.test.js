@@ -1,7 +1,9 @@
 'use strict';
 
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -59,13 +61,32 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'crispy-bassoon-test-'));
   await makeTestMp3(path.join(tmp, 'input.mp3'));
 
-  const server = spawn(process.execPath, ['server/index.js'], {
+  const mockFedapay = http.createServer((mReq, mRes) => {
+    if (mReq.method === 'POST' && mReq.url === '/v1/transactions') {
+      mRes.setHeader('Content-Type', 'application/json');
+      mRes.end(JSON.stringify({ transaction: { id: 98765 } }));
+      return;
+    }
+    if (mReq.method === 'POST' && mReq.url === '/v1/transactions/98765/tokens') {
+      mRes.setHeader('Content-Type', 'application/json');
+      mRes.end(JSON.stringify({ token: 'tok_test', url: 'https://checkout.fedapay.com/tok_test' }));
+      return;
+    }
+    mRes.statusCode = 404;
+    mRes.end('{}');
+  });
+  await new Promise((resolve) => mockFedapay.listen(3998, 'localhost', resolve));
+
+  const server = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'index.js')], {
     env: {
       ...process.env,
       PORT: String(PORT),
       DB_PATH: path.join(tmp, 'test.db'),
       UPLOAD_DIR: path.join(tmp, 'uploads'),
       AUTH_SECRET: 'test-secret',
+      FEDAPAY_BASE_URL: 'http://localhost:3998',
+      FEDAPAY_SECRET_KEY: 'sk_test_mock',
+      FEDAPAY_WEBHOOK_SECRET: 'whsec_test',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -176,6 +197,53 @@ async function main() {
       (await req('/api/hls/1/..%2F..%2F..%2Fetc%2Fpasswd')).status === 404
     );
 
+    console.log('Paiements');
+    const badPlan = await req('/api/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'a@b.bj', phone: '+22990000000', plan: 'inconnu' }),
+    });
+    check('formule inconnue 400', badPlan.status === 400);
+
+    const sub = await req('/api/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'auditeur@test.bj', phone: '+22990000000', plan: 'mensuel' }),
+    });
+    const subData = await sub.json();
+    check('abonnement 201', sub.status === 201);
+    check('lien de paiement FedaPay', String(subData.checkoutUrl || '').includes('checkout.fedapay.com'));
+
+    const status0 = await (await req('/api/subscriptions/status?email=auditeur@test.bj')).json();
+    check('statut initial pending', status0.status === 'pending');
+
+    const payload = JSON.stringify({
+      name: 'transaction.approved',
+      entity: {
+        id: 98765,
+        custom_metadata: { subscription_id: String(subData.subscriptionId) },
+      },
+    });
+    const t = Math.floor(Date.now() / 1000);
+    const sig = crypto.createHmac('sha256', 'whsec_test').update(`${t}.${payload}`).digest('hex');
+
+    const badHook = await req('/api/webhooks/fedapay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-FEDAPAY-SIGNATURE': `t=${t},s=deadbeef` },
+      body: payload,
+    });
+    check('webhook signature invalide 401', badHook.status === 401);
+
+    const hook = await req('/api/webhooks/fedapay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-FEDAPAY-SIGNATURE': `t=${t},s=${sig}` },
+      body: payload,
+    });
+    check('webhook approuvé 200', hook.status === 200);
+
+    const status1 = await (await req('/api/subscriptions/status?email=auditeur@test.bj')).json();
+    check('statut actif après webhook', status1.status === 'active');
+
     console.log('Statiques PWA');
     for (const p of ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/sw.js', '/icons/icon.svg']) {
       check(p, (await req(p)).status === 200);
@@ -185,6 +253,7 @@ async function main() {
     check('traversal protégé (route paramétrique)', traversal.status === 200 || traversal.status === 404);
   } finally {
     server.kill();
+    mockFedapay.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 

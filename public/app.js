@@ -244,6 +244,42 @@ $('#upload-form').addEventListener('submit', async (event) => {
   }
 });
 
+/* ---------- Abonnement premium ---------- */
+
+$('#premium-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const status = $('#premium-status');
+  status.textContent = 'Création du paiement…';
+  status.classList.remove('status-ok');
+  try {
+    const data = await api('/subscriptions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(form)),
+    });
+    status.textContent = 'Redirection vers le paiement (MTN MoMo / Moov Money)…';
+    window.open(data.checkoutUrl, '_blank');
+  } catch (err) {
+    status.textContent = `Échec : ${err.message}`;
+  }
+});
+
+$('#premium-check').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = new FormData(event.target).get('email');
+  const status = $('#premium-check-status');
+  try {
+    const data = await api(`/subscriptions/status?email=${encodeURIComponent(email)}`);
+    status.textContent = data.status
+      ? `Abonnement : ${data.status} (${data.plan})`
+      : 'Aucun abonnement trouvé pour cet email.';
+    status.classList.toggle('status-ok', data.status === 'active');
+  } catch (err) {
+    status.textContent = `Échec : ${err.message}`;
+  }
+});
+
 /* ---------- Démarrage ---------- */
 
 if ('serviceWorker' in navigator) {

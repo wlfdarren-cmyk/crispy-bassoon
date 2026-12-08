@@ -9,6 +9,7 @@ const multer = require('multer');
 const { statements } = require('./db');
 const { hashPassword, verifyPassword, issueToken, requireAuth } = require('./auth');
 const { ensureHls, resolveHlsFile } = require('./hls');
+const payments = require('./payments');
 
 const PORT = Number(process.env.PORT || 3000);
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
@@ -31,6 +32,41 @@ const upload = multer({
 });
 
 const app = express();
+
+app.post(
+  '/api/webhooks/fedapay',
+  express.raw({ type: '*/*', limit: '1mb' }),
+  (req, res) => {
+    const rawBody = req.body.toString('utf8');
+    if (!payments.verifyWebhookSignature(rawBody, req.get('x-fedapay-signature'))) {
+      res.status(401).json({ error: 'Signature webhook invalide' });
+      return;
+    }
+    let event;
+    try {
+      event = JSON.parse(rawBody);
+    } catch {
+      res.status(400).json({ error: 'Payload JSON invalide' });
+      return;
+    }
+    const subId = event?.entity?.custom_metadata?.subscription_id;
+    const subscription = subId ? statements.subscriptionById.get(Number(subId)) : undefined;
+    if (!subscription) {
+      res.status(404).json({ error: 'Abonnement introuvable' });
+      return;
+    }
+    if (event.name === 'transaction.approved') {
+      statements.setSubscriptionStatus.run('active', subscription.id);
+      if (event.entity?.id) {
+        statements.setSubscriptionRef.run(String(event.entity.id), subscription.id);
+      }
+    } else if (event.name === 'transaction.declined' || event.name === 'transaction.canceled') {
+      statements.setSubscriptionStatus.run('failed', subscription.id);
+    }
+    res.json({ received: true });
+  }
+);
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.get('/vendor/hls.js', (_req, res) => {
@@ -175,6 +211,44 @@ api.get('/hls/:trackId/*splat', (req, res) => {
     .catch((err) => {
       res.status(err.status || 500).json({ error: err.message });
     });
+});
+
+api.post('/subscriptions', async (req, res) => {
+  const { email, phone, plan } = req.body || {};
+  if (!email || !phone || !payments.PLANS[plan]) {
+    res.status(400).json({ error: 'email, phone et plan (mensuel|annuel) sont requis' });
+    return;
+  }
+  if (!payments.isConfigured()) {
+    res.status(503).json({ error: 'Paiement indisponible : FEDAPAY_SECRET_KEY non configuré' });
+    return;
+  }
+  const result = statements.insertSubscription.run(String(email).trim().toLowerCase(), String(phone).trim(), plan);
+  const subscriptionId = Number(result.lastInsertRowid);
+  try {
+    const checkout = await payments.createCheckout({
+      subscriptionId,
+      plan,
+      email: String(email).trim().toLowerCase(),
+      phone: String(phone).trim(),
+      origin: `${req.protocol}://${req.get('host')}`,
+    });
+    statements.setSubscriptionRef.run(checkout.transactionRef, subscriptionId);
+    res.status(201).json({ subscriptionId, checkoutUrl: checkout.checkoutUrl });
+  } catch (err) {
+    if (!err.status) console.error(err);
+    res.status(err.status || 502).json({ error: err.message });
+  }
+});
+
+api.get('/subscriptions/status', (req, res) => {
+  const email = String(req.query.email || '').trim().toLowerCase();
+  if (!email) {
+    res.status(400).json({ error: 'email requis' });
+    return;
+  }
+  const sub = statements.latestSubscriptionByEmail.get(email);
+  res.json({ status: sub ? sub.status : null, plan: sub ? sub.plan : null });
 });
 
 api.use((err, _req, res, _next) => {

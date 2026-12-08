@@ -38,6 +38,19 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist_id);
+
+  CREATE TABLE IF NOT EXISTS subscriptions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    email           TEXT NOT NULL,
+    phone           TEXT NOT NULL,
+    plan            TEXT NOT NULL,
+    status          TEXT NOT NULL DEFAULT 'pending',
+    transaction_ref TEXT,
+    created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_subscriptions_email ON subscriptions(email);
 `);
 
 const statements = {
@@ -59,6 +72,22 @@ const statements = {
   ),
   incrementPlays: db.prepare('UPDATE tracks SET plays = plays + 1 WHERE id = ?'),
   trackFilename: db.prepare('SELECT filename FROM tracks WHERE id = ?'),
+  insertSubscription: db.prepare(
+    'INSERT INTO subscriptions (email, phone, plan) VALUES (?, ?, ?)'
+  ),
+  subscriptionById: db.prepare('SELECT * FROM subscriptions WHERE id = ?'),
+  setSubscriptionRef: db.prepare(
+    "UPDATE subscriptions SET transaction_ref = ?, updated_at = datetime('now') WHERE id = ?"
+  ),
+  setSubscriptionStatus: db.prepare(
+    "UPDATE subscriptions SET status = ?, updated_at = datetime('now') WHERE id = ?"
+  ),
+  subscriptionByRef: db.prepare(
+    'SELECT * FROM subscriptions WHERE transaction_ref = ?'
+  ),
+  latestSubscriptionByEmail: db.prepare(
+    'SELECT status, plan, updated_at FROM subscriptions WHERE email = ? ORDER BY id DESC LIMIT 1'
+  ),
 };
 
 module.exports = { db, statements };

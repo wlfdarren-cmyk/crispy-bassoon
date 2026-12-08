@@ -26,6 +26,24 @@
 
   <main>
     <section id="view-listen">
+      <div class="premium-box">
+        <h2>Passer Premium — hors-ligne, haute qualité, 0 pub</h2>
+        <form id="premium-form">
+          <input name="email" type="email" placeholder="Votre email" required />
+          <input name="phone" placeholder="Téléphone (MTN MoMo / Moov Money)" required />
+          <select name="plan">
+            <option value="mensuel">Mensuel — 500 FCFA</option>
+            <option value="annuel">Annuel — 5 000 FCFA</option>
+          </select>
+          <button type="submit">Payer avec FedaPay</button>
+        </form>
+        <p id="premium-status"></p>
+        <form id="premium-check">
+          <input name="email" type="email" placeholder="Vérifier un abonnement (email)" required />
+          <button type="submit">Vérifier</button>
+        </form>
+        <p id="premium-check-status"></p>
+      </div>
       <h2>Artistes béninois</h2>
       <div id="artists" class="grid"></div>
       <h2>Tous les morceaux</h2>
