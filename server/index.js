@@ -8,6 +8,8 @@ import authRoutes, { requireAuth } from './auth.js';
 import { createVideoRoutes } from './videos.js';
 import { setupRealtime, activeLives } from './realtime.js';
 import db, { ROOMS } from './db.js';
+import { musicRouter, fedapayWebhookHandler } from './music/routes.js';
+import { schemaReady as musicSchemaReady } from './music/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -20,7 +22,10 @@ const io = new Server(server, {
   maxHttpBufferSize: 1e6,
 });
 
+app.post('/api/webhooks/fedapay', express.raw({ type: '*/*', limit: '1mb' }), fedapayWebhookHandler);
+
 app.use(express.json());
+app.use('/api', musicRouter);
 app.use('/api/auth', authRoutes);
 app.use('/api/videos', createVideoRoutes(io));
 
@@ -93,6 +98,11 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Erreur serveur' });
 });
 
+app.use('/music', express.static(path.join(__dirname, '..', 'public', 'music')));
+app.get('/vendor/hls.js', (_req, res) => {
+  res.sendFile('hls.min.js', { root: path.join(__dirname, '..', 'node_modules', 'hls.js', 'dist') });
+});
+
 if (fs.existsSync(CLIENT_DIST)) {
   app.use(express.static(CLIENT_DIST));
   app.use((req, res, next) => {
@@ -105,6 +115,13 @@ if (fs.existsSync(CLIENT_DIST)) {
 
 setupRealtime(io);
 
-server.listen(PORT, () => {
-  console.log(`Crispy Bassoon démarré sur http://localhost:${PORT}`);
-});
+musicSchemaReady
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`Crispy Bassoon démarré sur http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Démarrage impossible :', err.message);
+    process.exit(1);
+  });

@@ -12,13 +12,17 @@
     "dev:server": "node server/index.js",
     "dev:client": "vite --config client/vite.config.js",
     "build": "vite build --config client/vite.config.js",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node test/s3.test.mjs && node test/music.smoke.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "express": "^4.19.2",
+    "ffmpeg-static": "^5.2.0",
+    "hls.js": "^1.5.20",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.1",
+    "pg": "^8.13.0",
     "socket.io": "^4.7.5"
   },
   "devDependencies": {

@@ -1,6 +1,8 @@
 # Crispy Bassoon 💬 🎥 🔴
 
-Application web de discussion en temps réel avec **partage de vidéos** et **directs (lives)** en WebRTC.
+Application web de discussion en temps réel avec **partage de vidéos**, **directs (lives)** en WebRTC **et streaming musical**.
+
+> Module streaming musical : PWA dédiée sur `/music/`, catalogue par artiste, HLS adaptatif, abonnement premium Mobile Money (FedaPay), sans publicité.
 
 ## Fonctionnalités
 
@@ -8,10 +10,11 @@ Application web de discussion en temps réel avec **partage de vidéos** et **di
 - **Partage de vidéos** : envoi de fichiers vidéo dans le chat, lecture intégrée avec streaming (support des plages `Range`)
 - **Lives** : diffusez votre webcam en direct, les autres utilisateurs vous regardent via WebRTC (pair-à-pair), avec compteur de spectateurs
 - **Comptes utilisateurs** : inscription / connexion, mots de passe hachés (bcrypt), sessions JWT
+- **Streaming musical** (`/music/`) : espace artiste avec téléversement par lot, catalogue complet, lecteur HLS adaptatif 64k/192k (repli progressif Range), abonnement premium FedaPay (MTN MoMo, Moov Money) avec webhook signé
 
 ## Stack
 
-- **Backend** : Node.js, Express, Socket.IO, SQLite (`node:sqlite`), Multer, JWT
+- **Backend** : Node.js, Express, Socket.IO, SQLite (`node:sqlite`), Multer, JWT, FFmpeg (HLS), pg optionnel (PostgreSQL), stockage S3/R2 présigné SigV4
 - **Frontend** : React 18 + Vite, Socket.IO client, WebRTC
 
 ## Démarrage
@@ -71,6 +74,8 @@ via `/api/rtc`.
 
 ```
 server/          API Express + Socket.IO (auth, vidéos, signaling WebRTC)
+server/music/   Module streaming musical (catalogue, HLS, paiements)
+public/music/   PWA musique servie sur /music/
 client/          Application React (Vite)
 data/            Base SQLite et vidéos uploadées (non versionné)
 ```
