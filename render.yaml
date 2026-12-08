@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: crispy-bassoon
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_CREDENTIAL
+        sync: false
+    disk:
+      name: data
+      mountPath: /app/data
+      sizeGB: 1
