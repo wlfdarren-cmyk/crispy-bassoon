@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5a623" />
+  <title>Crispy Bassoon — Musique du Bénin, sans publicité</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icons/icon.svg" alt="" width="36" height="36" />
+      <div>
+        <h1>Crispy Bassoon</h1>
+        <p class="tagline">Musique du Bénin · 0 publicité</p>
+      </div>
+    </div>
+    <nav>
+      <button id="tab-listen" class="tab active">Écouter</button>
+      <button id="tab-artist" class="tab">Espace artiste</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-listen">
+      <div class="premium-box">
+        <h2>Passer Premium — hors-ligne, haute qualité, 0 pub</h2>
+        <form id="premium-form">
+          <input name="email" type="email" placeholder="Votre email" required />
+          <input name="phone" placeholder="Téléphone (MTN MoMo / Moov Money)" required />
+          <select name="plan">
+            <option value="mensuel">Mensuel — 500 FCFA</option>
+            <option value="annuel">Annuel — 5 000 FCFA</option>
+          </select>
+          <button type="submit">Payer avec FedaPay</button>
+        </form>
+        <p id="premium-status"></p>
+        <form id="premium-check">
+          <input name="email" type="email" placeholder="Vérifier un abonnement (email)" required />
+          <button type="submit">Vérifier</button>
+        </form>
+        <p id="premium-check-status"></p>
+      </div>
+      <h2>Artistes béninois</h2>
+      <div id="artists" class="grid"></div>
+      <h2>Tous les morceaux</h2>
+      <div id="all-tracks" class="tracklist"></div>
+    </section>
+
+    <section id="view-artist" hidden>
+      <div id="auth-box">
+        <h2>Espace artiste</h2>
+        <div class="auth-tabs">
+          <button id="auth-login-btn" class="tab active">Connexion</button>
+          <button id="auth-register-btn" class="tab">Inscription</button>
+        </div>
+        <form id="login-form">
+          <input name="email" type="email" placeholder="Email" required />
+          <input name="password" type="password" placeholder="Mot de passe" required />
+          <button type="submit">Se connecter</button>
+        </form>
+        <form id="register-form" hidden>
+          <input name="name" placeholder="Nom d'artiste" required />
+          <input name="email" type="email" placeholder="Email" required />
+          <input name="password" type="password" placeholder="Mot de passe (8+ caractères)" required minlength="8" />
+          <textarea name="bio" placeholder="Bio (facultatif)"></textarea>
+          <button type="submit">Créer mon compte</button>
+        </form>
+        <p id="auth-error" class="error" hidden></p>
+      </div>
+
+      <div id="dash" hidden>
+        <h2 id="dash-title"></h2>
+        <form id="upload-form">
+          <h3>Ajouter des morceaux</h3>
+          <input name="files" type="file" accept="audio/*" multiple required />
+          <input name="album" placeholder="Album (facultatif)" />
+          <input name="genre" placeholder="Genre (ex : Zouk, Afropop…)" />
+          <input name="year" type="number" min="1900" max="2100" placeholder="Année" />
+          <button type="submit">Téléverser</button>
+        </form>
+        <p id="upload-status"></p>
+        <h3>Mon catalogue</h3>
+        <div id="my-tracks" class="tracklist"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="player" class="player" hidden>
+    <img id="player-art" src="/icons/icon.svg" alt="" width="48" height="48" />
+    <div class="player-meta">
+      <strong id="player-title"></strong>
+      <span id="player-artist"></span>
+    </div>
+    <audio id="audio" controls preload="none"></audio>
+  </footer>
+
+  <script src="/vendor/hls.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
