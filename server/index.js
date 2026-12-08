@@ -10,6 +10,8 @@ const { statements } = require('./db');
 const { hashPassword, verifyPassword, issueToken, requireAuth } = require('./auth');
 const { ensureHls, resolveHlsFile } = require('./hls');
 const payments = require('./payments');
+const storage = require('./storage');
+const { schemaReady } = require('./db');
 
 const PORT = Number(process.env.PORT || 3000);
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
@@ -124,7 +126,7 @@ api.get('/tracks', (_req, res) => {
   res.json(statements.allTracks.all());
 });
 
-api.post('/tracks', requireAuth, upload.array('files'), (req, res) => {
+api.post('/tracks', requireAuth, upload.array('files'), async (req, res) => {
   if (!req.files || req.files.length === 0) {
     res.status(400).json({ error: 'Aucun fichier audio reçu (champ "files")' });
     return;
@@ -140,6 +142,9 @@ api.post('/tracks', requireAuth, upload.array('files'), (req, res) => {
     );
     return { id: Number(result.lastInsertRowid), title };
   });
+  await Promise.all(
+    req.files.map((file) => storage.saveObject(file.filename, file.path))
+  );
   res.status(201).json({ uploaded: created });
 });
 
@@ -149,8 +154,12 @@ api.get('/stream/:trackId', (req, res) => {
     res.status(404).json({ error: 'Morceau introuvable' });
     return;
   }
-  const filePath = path.join(UPLOAD_DIR, track.filename);
-  if (!filePath.startsWith(UPLOAD_DIR) || !fs.existsSync(filePath)) {
+  if (storage.redirectToRemote()) {
+    res.redirect(302, storage.presignedUrl(track.filename));
+    return;
+  }
+  const filePath = storage.localPath(track.filename);
+  if (!fs.existsSync(filePath)) {
     res.status(404).json({ error: 'Fichier audio indisponible' });
     return;
   }
@@ -191,13 +200,10 @@ api.get('/hls/:trackId/*splat', (req, res) => {
     res.status(404).json({ error: 'Morceau introuvable' });
     return;
   }
-  const filePath = path.join(UPLOAD_DIR, track.filename);
-  if (!filePath.startsWith(UPLOAD_DIR) || !fs.existsSync(filePath)) {
-    res.status(404).json({ error: 'Fichier audio indisponible' });
-    return;
-  }
   const splat = Array.isArray(req.params.splat) ? req.params.splat.join('/') : req.params.splat;
-  ensureHls(track.id, filePath)
+  storage
+    .ensureLocal(track.filename)
+    .then((filePath) => ensureHls(track.id, filePath))
     .then(() => {
       const resolved = resolveHlsFile(track.id, splat);
       if (!resolved) {
@@ -257,6 +263,13 @@ api.use((err, _req, res, _next) => {
 
 app.use('/api', api);
 
-app.listen(PORT, () => {
-  console.log(`Crispy Bassoon — http://localhost:${PORT}`);
-});
+schemaReady
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Crispy Bassoon — http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Démarrage impossible :', err.message);
+    process.exit(1);
+  });

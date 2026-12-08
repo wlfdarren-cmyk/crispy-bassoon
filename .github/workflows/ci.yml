@@ -6,8 +6,36 @@ on:
   pull_request:
 
 jobs:
-  test:
+  sqlite:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: crispy
+          POSTGRES_PASSWORD: crispy
+          POSTGRES_DB: crispy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U crispy"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DB_DRIVER: postgres
+      DATABASE_URL: postgres://crispy:crispy@localhost:5432/crispy
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
