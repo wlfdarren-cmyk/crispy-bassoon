@@ -1,6 +1,9 @@
 # Kolé Market — Prototype
 
 Prototype statique de marketplace de confiance pour Cotonou (mobile-first, sans dépendance).
+
+**Démo en ligne** : https://wlfdarren-cmyk.github.io/crispy-bassoon/marketplace/ (déployé depuis cette branche).
+
 Ouvrir `index.html` dans un navigateur, ou servir le dossier :
 
 ```bash
