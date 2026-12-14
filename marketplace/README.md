@@ -17,6 +17,19 @@ npx serve marketplace
 - **Livraison** : frais affichés avant le paiement, option « livraison offerte par le vendeur », grille tarifaire par taille (S/M/G) et par zone.
 - **Zone pilote** : Fidjrossè uniquement, autres zones marquées « bientôt ».
 
+## Grille tarifaire de livraison (FCFA)
+
+| Taille | Fidjrossè | Cotonou (autre quartier) | Godomey / Calavi | Sèmè-Podji | Porto-Novo |
+|---|---|---|---|---|---|
+| S — petit objet (moto) | 500 | 700 | 1 000 | 1 000 | 1 500 |
+| M — moyen objet (moto) | 1 000 | 1 200 | 1 500 | 1 500 | 2 500 |
+| G — gros objet (tricycle) | 2 500 | 3 000 | 3 500 | 3 500 | 4 500 |
+
+Étalonnage sur les prix constatés : zémidjan de rue 200–700 F en ville (jusqu'à 1 200 F en app),
+colis standard 1 000 F intra-Cotonou, 1 500 F Abomey-Calavi et 3 000 F Porto-Novo chez les coursiers
+locaux (grille Le Coursier, juillet 2025). La taille G part en tricycle, d'où le saut de tarif.
+Au-delà de la zone de référence : +100 F/km routier ; dimanches et fériés : +500 F.
+
 ## Données de démonstration
 
 3 annonces et 3 vendeurs fictifs, état persisté dans le `localStorage` du navigateur.

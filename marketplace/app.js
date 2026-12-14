@@ -5,23 +5,36 @@
 // ---------------------------------------------------------------------------
 
 const ZONES = [
-  { id: "fidjrosse", nom: "Fidjrossè", active: true },
-  { id: "cotonou-centre", nom: "Cotonou centre", active: false },
-  { id: "calavi", nom: "Abomey-Calavi", active: false },
+  { id: "fidjrosse", nom: "Fidjrossè (pilote)", active: true },
+  { id: "cotonou", nom: "Cotonou — autre quartier", active: false },
+  { id: "calavi", nom: "Godomey / Abomey-Calavi", active: false },
+  { id: "seme", nom: "Sèmè-Podji / Agblangandan", active: false },
+  { id: "porto", nom: "Porto-Novo", active: false },
 ];
 
-// Grille des tarifs de livraison (FCFA) — taille de l'objet × zone
+// Grille des tarifs de livraison (FCFA) — taille de l'objet × zone.
+// Étalonnage : zem de rue 200–700 F en ville, colis standard Le Coursier
+// 1 000 F intra-Cotonou / 1 500 F Calavi / 3 000 F Porto-Novo.
+// Taille S et M : livraison à moto (zem) ; taille G : tricycle (obligatoire pour
+// les objets volumineux, d'où le tarif plus élevé).
 const TARIFS = {
-  fidjrosse: { S: 500, M: 1000, G: 2000 },
-  "cotonou-centre": { S: 500, M: 1000, G: 2000 },
-  calavi: { S: 1000, M: 1500, G: 3000 },
+  fidjrosse: { S: 500, M: 1000, G: 2500 },
+  cotonou: { S: 700, M: 1200, G: 3000 },
+  calavi: { S: 1000, M: 1500, G: 3500 },
+  seme: { S: 1000, M: 1500, G: 3500 },
+  porto: { S: 1500, M: 2500, G: 4500 },
 };
 
 const TAILLES = {
   S: "Petit objet (téléphone, accessoires…)",
   M: "Moyen objet (électroménager léger…)",
-  G: "Gros objet (meuble, moto…)",
+  G: "Gros objet (meuble, réfrigérateur…) — tricycle",
 };
+
+// Supplément au-delà de la zone de référence : 100 F/km routier,
+// majoration +500 F le dimanche et les jours fériés.
+const SUPPLEMENT_KM = 100;
+const MAJORATION_FERIE = 500;
 
 const VENDEURS = {
   v1: { nom: "Rachidou Électronique", note: 4.8, avis: 126, serieux: true },
@@ -233,7 +246,7 @@ function vueAnnonce(a) {
       <h2>Livraison &amp; paiement</h2>
       <div class="recap-ligne"><span>Article</span><span>${fcfa(a.prix)}</span></div>
       <div class="recap-ligne">
-        <span>Livraison (${TAILLES[a.taille].split(" (")[0]}, Fidjrossè)</span>
+        <span>Livraison (${TAILLES[a.taille].split(" (")[0]}, ${ZONES.find((z) => z.id === zoneActive).nom.replace(" (pilote)", "")})</span>
         <span>${a.livraisonOfferte ? "Offerte par le vendeur" : fcfa(tarif)}</span>
       </div>
       <div class="recap-ligne total"><span>Total à payer</span><span>${fcfa(a.prix + tarif)}</span></div>
@@ -356,23 +369,28 @@ function vueCommandes() {
 }
 
 function vueTarifs() {
-  const zones = ZONES.filter((z) => z.active);
   return `
     <div class="titre-page">Grille des tarifs de livraison</div>
     <div class="sous-titre">Frais à la charge de l'acheteur, affichés avant le paiement. Le vendeur peut les offrir.</div>
     <table class="tarifs">
-      <tr><th>Taille de l'objet</th>${zones.map((z) => `<th>${z.nom}</th>`).join("")}</tr>
+      <tr><th>Taille de l'objet</th>${ZONES.map((z) => `<th>${z.nom}</th>`).join("")}</tr>
       ${Object.keys(TAILLES)
         .map(
           (t) => `
         <tr>
           <td><strong>${t}</strong><br>${TAILLES[t]}</td>
-          ${zones.map((z) => `<td class="montant">${fcfa(TARIFS[z.id][t])}</td>`).join("")}
+          ${ZONES.map((z) => `<td class="montant">${fcfa(TARIFS[z.id][t])}${z.active ? "" : "<br><small style='color:var(--gris)'>bientôt</small>"}</td>`).join("")}
         </tr>`
         )
         .join("")}
     </table>
-    <p class="remise">Zone pilote : Fidjrossè. Les autres quartiers ouvrent après le test (tarifs indicatifs affichés).</p>
+    <p class="remise">
+      Zone pilote : Fidjrossè. Les achats hors Fidjrossè ouvrent après le test — les tarifs sont déjà affichés pour
+      préparer l'extension (étalonnés sur les prix constatés : zem 200–700 F en ville, colis standard
+      1 000 F intra-Cotonou chez les coursiers locaux).<br><br>
+      Supplément au-delà de la zone de référence : +${fcfa(SUPPLEMENT_KM)}/km routier.
+      Dimanches et jours fériés : +${fcfa(MAJORATION_FERIE)}.
+    </p>
   `;
 }
 
