@@ -36,6 +36,16 @@ const TAILLES = {
 const SUPPLEMENT_KM = 100;
 const MAJORATION_FERIE = 500;
 
+// Flotte de livreurs (zone pilote). tailleMax : plus gros objet transportable.
+const LIVREURS_INIT = [
+  { id: "l1", nom: "Alain D.", vehicule: "Moto", tailleMax: "M", zone: "Fidjrossè", dispo: true, courses: 142, note: 4.9 },
+  { id: "l2", nom: "Serge K.", vehicule: "Moto", tailleMax: "M", zone: "Fidjrossè", dispo: true, courses: 87, note: 4.6 },
+  { id: "l3", nom: "Espoir T.", vehicule: "Tricycle", tailleMax: "G", zone: "Fidjrossè", dispo: true, courses: 35, note: 4.8 },
+  { id: "l4", nom: "Nadia A.", vehicule: "Moto", tailleMax: "M", zone: "Fidjrossè", dispo: true, courses: 12, note: 4.3 },
+];
+
+const estAnnonceVendeur = (id) => typeof id === "string" && id.startsWith("u");
+
 const VENDEURS = {
   v1: { nom: "Rachidou Électronique", note: 4.8, avis: 126, serieux: true },
   v2: { nom: "Maison Kansou", note: 4.5, avis: 54, serieux: true },
@@ -104,6 +114,7 @@ let zoneActive = "fidjrosse";
 let commandes = [];
 let annoncesUtilisateur = [];
 let compteurAnnonces = 0;
+let livreurs = LIVREURS_INIT.map((l) => ({ ...l }));
 
 function toutesAnnonces() {
   return ANNONCES.concat(annoncesUtilisateur);
@@ -118,6 +129,9 @@ function chargerEtat() {
       zoneActive = etat.zoneActive || "fidjrosse";
       annoncesUtilisateur = etat.annoncesUtilisateur || [];
       compteurAnnonces = etat.compteurAnnonces || annoncesUtilisateur.length;
+      if (Array.isArray(etat.livreurs) && etat.livreurs.length) {
+        livreurs = etat.livreurs;
+      }
     }
   } catch (e) {
     commandes = [];
@@ -127,8 +141,16 @@ function chargerEtat() {
 function sauverEtat() {
   localStorage.setItem(
     "kole-market",
-    JSON.stringify({ commandes, zoneActive, annoncesUtilisateur, compteurAnnonces })
+    JSON.stringify({ commandes, zoneActive, annoncesUtilisateur, compteurAnnonces, livreurs })
   );
+}
+
+function libererLivreur(commande) {
+  if (!commande.livreurId) return;
+  const l = livreurs.find((x) => x.id === commande.livreurId);
+  if (l) l.dispo = true;
+  commande.livreurId = null;
+  commande.livreur = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -304,7 +326,7 @@ function vueCommande(cmd) {
       d: cmd.dateControle,
       ok: cmd.etape >= 2,
     },
-    { t: "En livraison", d: cmd.dateLivraison, ok: cmd.etape >= 3 },
+    { t: "En livraison" + (cmd.livreur ? " — " + cmd.livreur : ""), d: cmd.dateLivraison, ok: cmd.etape >= 3 },
     { t: "Reçu et confirmé — vendeur payé", d: cmd.dateConfirmation, ok: cmd.etape >= 4 },
   ];
   return `
@@ -325,6 +347,18 @@ function vueCommande(cmd) {
       <h2>Délai de retour</h2>
       <p class="desc">Vous avez 48 h après la livraison pour signaler un problème. Passé ce délai, le vendeur est payé.</p>
     </div>
+    ${
+      cmd.etape === 1
+        ? `<button class="btn btn-secondaire" id="btn-verifier">Simuler la vérification produit (dépôt / sur place)</button>
+      <div style="height:8px"></div>`
+        : ""
+    }
+    ${
+      cmd.etape === 2
+        ? `<button class="btn btn-secondaire" id="btn-aller-livreurs">Affecter un livreur</button>
+      <div style="height:8px"></div>`
+        : ""
+    }
     ${
       cmd.etape === 3
         ? `
@@ -362,20 +396,13 @@ function vueCommandes() {
       .reverse()
       .map((c) => {
         const a = toutesAnnonces().find((x) => x.id === c.annonceId);
-        const libelles = {
-          1: "Fonds bloqués",
-          2: "Vérification",
-          3: "En livraison — à confirmer",
-          4: "Terminée — vendeur payé",
-          5: "Remboursée",
-        };
         return `
         <article class="annonce" data-commande="${c.id}">
           <div class="corps">
             <h3>${escapeHtml(a.titre)}</h3>
             <div class="prix">${fcfa(c.total)}</div>
             <div class="meta">
-              <span class="badge ${c.etape === 5 ? "badge-non-certifie" : "badge-vendeur-serieux"}">${libelles[c.etape]}</span>
+              <span class="badge ${c.etape === 5 ? "badge-non-certifie" : "badge-vendeur-serieux"}">${STATUTS_COMMANDE[c.etape]}</span>
               <span>${c.datePaiement}</span>
             </div>
           </div>
@@ -403,6 +430,116 @@ function vueVendre() {
     <div class="alerte-retour">
       Rappel : si l'annonce ne correspond pas au produit réel (photos d'équipe à l'appui), l'acheteur est remboursé
       dans les 48 h et votre badge peut être retiré après plainte.
+    </div>
+  `;
+}
+
+const STATUTS_COMMANDE = {
+  1: "Fonds bloqués",
+  2: "Vérification",
+  3: "En livraison — à confirmer",
+  4: "Terminée — vendeur payé",
+  5: "Remboursée",
+};
+
+function vueVendeur() {
+  const mesCommandes = commandes.filter((c) => estAnnonceVendeur(c.annonceId));
+  const bloques = mesCommandes.filter((c) => c.etape >= 1 && c.etape <= 3).reduce((s, c) => s + c.total, 0);
+  const encaisse = mesCommandes.filter((c) => c.etape === 4).reduce((s, c) => s + c.total, 0);
+  const remboursees = mesCommandes.filter((c) => c.etape === 5).length;
+  return `
+    <div class="titre-page">Tableau de bord vendeur</div>
+    <div class="sous-titre">Vos annonces, vos commandes reçues et l'argent en attente de libération.</div>
+    <div class="Bloc-info">
+      <div class="recap-ligne"><span>Annonces publiées</span><span><strong>${annoncesUtilisateur.length}</strong></span></div>
+      <div class="recap-ligne"><span>Commandes reçues</span><span><strong>${mesCommandes.length}</strong></span></div>
+      <div class="recap-ligne"><span>Argent bloqué (à venir)</span><span><strong>${fcfa(bloques)}</strong></span></div>
+      <div class="recap-ligne"><span>Total encaissé</span><span><strong>${fcfa(encaisse)}</strong></span></div>
+      ${remboursees ? `<div class="recap-ligne"><span>Remboursements (litiges)</span><span><strong>${remboursees}</strong></span></div>` : ""}
+    </div>
+    <div class="Bloc-info">
+      <h2>Mes annonces</h2>
+      ${
+        annoncesUtilisateur.length
+          ? annoncesUtilisateur
+              .map(
+                (a) => `
+        <div class="recap-ligne">
+          <span>${escapeHtml(a.titre)}<br><small>${badgeCertifie(a)} ${badgeControle(a)}</small></span>
+          <span>${fcfa(a.prix)}</span>
+        </div>`
+              )
+              .join("") +
+            `<p class="desc">Les annonces restent « Non certifié » jusqu'au passage de l'équipe : photos datées + numéro de référence.</p>`
+          : `<p class="desc">Aucune annonce. Publiez-en une depuis l'onglet « Vendre ».</p>`
+      }
+    </div>
+    <div class="Bloc-info">
+      <h2>Commandes reçues</h2>
+      ${
+        mesCommandes.length
+          ? mesCommandes
+              .map((c) => {
+                const a = toutesAnnonces().find((x) => x.id === c.annonceId);
+                return `
+        <div class="recap-ligne">
+          <span>${escapeHtml(a.titre)}<br><small>${STATUTS_COMMANDE[c.etape]} · ${c.datePaiement}</small></span>
+          <span>${fcfa(c.total)}</span>
+        </div>`;
+              })
+              .join("")
+          : `<p class="desc">Aucune commande pour l'instant. Achetez une de vos annonces pour tester le parcours complet.</p>`
+      }
+    </div>
+  `;
+}
+
+function vueLivreurs() {
+  const aAffecter = commandes.filter((c) => c.etape === 2 && estAnnonceVendeur(c.annonceId));
+  return `
+    <div class="titre-page">Gestion des livreurs</div>
+    <div class="sous-titre">Flotte de la zone pilote. Les gros objets (G) partent obligatoirement en tricycle.</div>
+    ${
+      aAffecter.length
+        ? `
+    <div class="Bloc-info">
+      <h2>Livraisons à affecter</h2>
+      ${aAffecter
+        .map((c) => {
+          const a = toutesAnnonces().find((x) => x.id === c.annonceId);
+          const eligibles = livreurs.filter((l) => l.dispo && (a.taille === "G" ? l.tailleMax === "G" : true));
+          return `
+        <div style="padding:8px 0;border-bottom:1px dashed #e5e7eb">
+          <div style="font-size:13px;font-weight:600">${escapeHtml(a.titre)} — ${TAILLES[a.taille].split(" (")[0]}</div>
+          <select class="champ" id="choix-livreur-${c.id}" style="margin:8px 0">
+            ${
+              eligibles.length
+                ? eligibles.map((l) => `<option value="${l.id}">${l.nom} — ${l.vehicule} · ${l.note}★</option>`).join("")
+                : `<option value="">Aucun livreur disponible pour cet objet</option>`
+            }
+          </select>
+          <button class="btn btn-principal" id="btn-affecter" data-cmd="${c.id}" ${eligibles.length ? "" : "disabled"}>Affecter</button>
+        </div>`;
+        })
+        .join("")}
+    </div>`
+        : ""
+    }
+    <div class="Bloc-info">
+      <h2>Flotte (${livreurs.filter((l) => l.dispo).length}/${livreurs.length} disponibles)</h2>
+      ${livreurs
+        .map(
+          (l) => `
+        <div class="recap-ligne">
+          <span>${escapeHtml(l.nom)} — ${l.vehicule} · ${l.zone}<br>
+          <small>${l.dispo ? '<span class="badge badge-certifie">Disponible</span>' : '<span class="badge badge-verifie-depot">En course</span>'} ${l.note}★ · ${l.courses} courses · objets jusqu'à ${l.tailleMax}</small></span>
+          <span>${l.vehicule === "Tricycle" ? "🛺" : "🏍️"}</span>
+        </div>`
+        )
+        .join("")}
+    </div>
+    <div class="alerte-retour">
+      Règle appliquée : un livreur redevient disponible quand l'acheteur confirme la réception (le vendeur est payé) ou quand la commande est remboursée.
     </div>
   `;
 }
@@ -459,7 +596,9 @@ const app = document.getElementById("app");
 
 function rendre() {
   const btnBack = document.getElementById("btn-back");
-  btnBack.style.visibility = ["home", "orders", "tarifs", "vendre"].includes(vue) ? "hidden" : "visible";
+  btnBack.style.visibility = ["home", "orders", "tarifs", "vendre", "vendeur", "livreurs"].includes(vue)
+    ? "hidden"
+    : "visible";
 
   if (vue === "home") app.innerHTML = vueAccueil();
   else if (vue === "annonce") app.innerHTML = vueAnnonce(annonceCourante);
@@ -468,6 +607,8 @@ function rendre() {
   else if (vue === "orders") app.innerHTML = vueCommandes();
   else if (vue === "tarifs") app.innerHTML = vueTarifs();
   else if (vue === "vendre") app.innerHTML = vueVendre();
+  else if (vue === "vendeur") app.innerHTML = vueVendeur();
+  else if (vue === "livreurs") app.innerHTML = vueLivreurs();
 
   document.querySelectorAll(".topnav button").forEach((b) =>
     b.classList.toggle("active", b.dataset.nav === vue || (b.dataset.nav === "home" && vue === "annonce"))
@@ -508,7 +649,7 @@ function dateCourte() {
 }
 
 document.body.addEventListener("click", (e) => {
-  const cible = e.target.closest("[data-nav], [data-zone], [data-annonce], [data-commande], [data-moyen], #btn-back, #btn-payer, #btn-confirmer, #btn-confirmer-reception, #btn-signaler, #btn-avis, #btn-publier");
+  const cible = e.target.closest("[data-nav], [data-zone], [data-annonce], [data-commande], [data-moyen], #btn-back, #btn-payer, #btn-confirmer, #btn-verifier, #btn-aller-livreurs, #btn-affecter, #btn-confirmer-reception, #btn-signaler, #btn-avis, #btn-publier");
   if (!cible) return;
 
   if (cible.id === "btn-back") {
@@ -555,13 +696,38 @@ document.body.addEventListener("click", (e) => {
     commandes.push(commandeOuverte);
     vue = "commande";
     rendre();
+  } else if (cible.id === "btn-verifier") {
+    commandeOuverte.etape = 2;
+    commandeOuverte.dateControle = dateCourte();
+    rendre();
+  } else if (cible.id === "btn-aller-livreurs") {
+    vue = "livreurs";
+    rendre();
+  } else if (cible.id === "btn-affecter") {
+    const cmd = commandes.find((c) => c.id === cible.dataset.cmd);
+    const select = document.getElementById("choix-livreur-" + cible.dataset.cmd);
+    const livreur = livreurs.find((l) => l.id === select.value);
+    if (!cmd || !livreur) {
+      alert("Choisissez un livreur disponible.");
+      return;
+    }
+    cmd.etape = 3;
+    cmd.dateLivraison = dateCourte();
+    cmd.livreurId = livreur.id;
+    cmd.livreur = livreur.nom + " (" + livreur.vehicule + ")";
+    livreur.dispo = false;
+    commandeOuverte = cmd;
+    vue = "commande";
+    rendre();
   } else if (cible.id === "btn-confirmer-reception") {
     commandeOuverte.etape = 4;
     commandeOuverte.dateConfirmation = dateCourte();
+    libererLivreur(commandeOuverte);
     rendre();
   } else if (cible.id === "btn-signaler") {
     if (confirm("Signaler un problème ? Votre paiement de " + fcfa(commandeOuverte.total) + " sera remboursé et le vendeur signalé.")) {
       commandeOuverte.etape = 5;
+      libererLivreur(commandeOuverte);
       rendre();
     }
   } else if (cible.id === "btn-publier") {

@@ -17,6 +17,8 @@ npx serve marketplace
 - **Livraison** : frais affichés avant le paiement, option « livraison offerte par le vendeur », grille tarifaire par taille (S/M/G) et par zone.
 - **Zone pilote** : Fidjrossè uniquement, autres zones marquées « bientôt ».
 - **Portail vendeur** : onglet « Vendre » pour publier une annonce (titre, prix, taille, description, livraison offerte). Les annonces du vendeur naissent « Non certifié », en attente du passage de l'équipe.
+- **Tableau de bord vendeur** : onglet « Vendeur » — annonces publiées avec leur statut de certification, commandes reçues, argent bloqué en attente, total encaissé, litiges remboursés.
+- **Gestion des livreurs** : onglet « Livreurs » — flotte de la zone pilote (moto/tricycle), disponibilité, affectation des livraisons vérifiées (les gros objets partent en tricycle), libération automatique du livreur à la confirmation de réception ou au remboursement.
 - **Simulateur de frais** : dans l'onglet « Tarifs », estimation live par taille, zone, kilomètres en plus et majoration jour férié.
 
 ## Grille tarifaire de livraison (FCFA)
