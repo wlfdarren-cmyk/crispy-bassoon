@@ -16,6 +16,8 @@ npx serve marketplace
 - **Retours** : délai de 48 h pour signaler un problème avec remboursement (simulé), avis après livraison.
 - **Livraison** : frais affichés avant le paiement, option « livraison offerte par le vendeur », grille tarifaire par taille (S/M/G) et par zone.
 - **Zone pilote** : Fidjrossè uniquement, autres zones marquées « bientôt ».
+- **Portail vendeur** : onglet « Vendre » pour publier une annonce (titre, prix, taille, description, livraison offerte). Les annonces du vendeur naissent « Non certifié », en attente du passage de l'équipe.
+- **Simulateur de frais** : dans l'onglet « Tarifs », estimation live par taille, zone, kilomètres en plus et majoration jour férié.
 
 ## Grille tarifaire de livraison (FCFA)
 

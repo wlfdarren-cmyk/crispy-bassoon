@@ -230,6 +230,40 @@ input.tel {
 }
 input.tel:focus { outline: none; border-color: var(--bleu); }
 
+.champ {
+  width: 100%;
+  padding: 11px;
+  font-size: 14px;
+  border: 2px solid #e5e7eb;
+  border-radius: var(--rayon);
+  margin-bottom: 10px;
+  font-family: inherit;
+  background: var(--carte);
+  color: #111827;
+}
+.champ:focus { outline: none; border-color: var(--bleu); }
+
+label.case {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+  margin-bottom: 10px;
+  line-height: 1.4;
+}
+label.case input { margin-top: 2px; }
+
+.resultat-sim {
+  background: #eff6ff;
+  border: 1px solid var(--bleu);
+  color: var(--bleu-fonce);
+  border-radius: var(--rayon);
+  padding: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+
 /* ---- Suivi commande ---- */
 .etapes { list-style: none; margin: 12px 0; }
 .etapes li {

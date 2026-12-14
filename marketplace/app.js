@@ -40,6 +40,7 @@ const VENDEURS = {
   v1: { nom: "Rachidou Électronique", note: 4.8, avis: 126, serieux: true },
   v2: { nom: "Maison Kansou", note: 4.5, avis: 54, serieux: true },
   v3: { nom: "Junior Tech", note: 3.9, avis: 11, serieux: false },
+  v4: { nom: "Votre boutique", note: 0, avis: 0, serieux: false },
 };
 
 const ANNONCES = [
@@ -101,6 +102,12 @@ const ANNONCES = [
 
 let zoneActive = "fidjrosse";
 let commandes = [];
+let annoncesUtilisateur = [];
+let compteurAnnonces = 0;
+
+function toutesAnnonces() {
+  return ANNONCES.concat(annoncesUtilisateur);
+}
 
 function chargerEtat() {
   try {
@@ -109,6 +116,8 @@ function chargerEtat() {
       const etat = JSON.parse(brut);
       commandes = etat.commandes || [];
       zoneActive = etat.zoneActive || "fidjrosse";
+      annoncesUtilisateur = etat.annoncesUtilisateur || [];
+      compteurAnnonces = etat.compteurAnnonces || annoncesUtilisateur.length;
     }
   } catch (e) {
     commandes = [];
@@ -116,7 +125,10 @@ function chargerEtat() {
 }
 
 function sauverEtat() {
-  localStorage.setItem("kole-market", JSON.stringify({ commandes, zoneActive }));
+  localStorage.setItem(
+    "kole-market",
+    JSON.stringify({ commandes, zoneActive, annoncesUtilisateur, compteurAnnonces })
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -162,7 +174,7 @@ function badgeControle(annonce) {
 // ---------------------------------------------------------------------------
 
 function vueAccueil() {
-  const annonces = ANNONCES.filter((a) => a.zone === zoneActive);
+  const annonces = toutesAnnonces().filter((a) => a.zone === zoneActive);
   return `
     <div class="intro">
       <h1>Achetez en confiance à Cotonou</h1>
@@ -238,7 +250,11 @@ function vueAnnonce(a) {
         <div class="avatar">${escapeHtml(vendeur.nom[0])}</div>
         <div>
           <div style="font-weight:700;font-size:14px">${escapeHtml(vendeur.nom)}</div>
-          <div class="notes"><span class="etoiles">${etoiles(vendeur.note)}</span> ${vendeur.note} · ${vendeur.avis} avis après livraison</div>
+          <div class="notes">${
+            vendeur.avis > 0
+              ? `<span class="etoiles">${etoiles(vendeur.note)}</span> ${vendeur.note} · ${vendeur.avis} avis après livraison`
+              : "Nouveau vendeur — pas encore d'avis"
+          }</div>
         </div>
       </div>
     </div>
@@ -280,7 +296,7 @@ function vuePaiement(a) {
 }
 
 function vueCommande(cmd) {
-  const a = ANNONCES.find((x) => x.id === cmd.annonceId);
+  const a = toutesAnnonces().find((x) => x.id === cmd.annonceId);
   const etapes = [
     { t: "Fonds bloqués chez Kolé Market", d: cmd.datePaiement, ok: true },
     {
@@ -345,7 +361,7 @@ function vueCommandes() {
       .slice()
       .reverse()
       .map((c) => {
-        const a = ANNONCES.find((x) => x.id === c.annonceId);
+        const a = toutesAnnonces().find((x) => x.id === c.annonceId);
         const libelles = {
           1: "Fonds bloqués",
           2: "Vérification",
@@ -366,6 +382,35 @@ function vueCommandes() {
         </article>`;
       })
       .join("");
+}
+
+function vueVendre() {
+  return `
+    <div class="titre-page">Publier une annonce</div>
+    <div class="sous-titre">Zone pilote : ${ZONES.find((z) => z.active).nom}. Votre annonce sera « Non certifié » jusqu'au passage de l'équipe, qui prendra des photos datées avec numéro de référence.</div>
+    <div class="Bloc-info">
+      <input class="champ" id="v-titre" placeholder="Titre de l'annonce (ex. iPhone 11, 64 Go)">
+      <input class="champ" id="v-prix" type="number" min="100" placeholder="Prix en FCFA (ex. 120000)">
+      <select class="champ" id="v-taille">
+        <option value="S">Petit objet (moto) — livraison 500 F</option>
+        <option value="M">Moyen objet (moto) — livraison 1 000 F</option>
+        <option value="G">Gros objet (tricycle) — livraison 2 500 F</option>
+      </select>
+      <textarea class="champ" id="v-desc" rows="3" placeholder="Description : état, accessoires inclus, défauts éventuels…"></textarea>
+      <label class="case"><input type="checkbox" id="v-offerte"> Offrir la livraison (je prends les frais à ma charge — rend l'annonce plus attractive)</label>
+      <button class="btn btn-principal" id="btn-publier">Publier mon annonce</button>
+    </div>
+    <div class="alerte-retour">
+      Rappel : si l'annonce ne correspond pas au produit réel (photos d'équipe à l'appui), l'acheteur est remboursé
+      dans les 48 h et votre badge peut être retiré après plainte.
+    </div>
+  `;
+}
+
+function fraisSimules(taille, zoneId, kmSup, ferie) {
+  const base = TARIFS[zoneId][taille];
+  const km = Math.max(0, parseInt(kmSup, 10) || 0);
+  return base + km * SUPPLEMENT_KM + (ferie ? MAJORATION_FERIE : 0);
 }
 
 function vueTarifs() {
@@ -391,6 +436,18 @@ function vueTarifs() {
       Supplément au-delà de la zone de référence : +${fcfa(SUPPLEMENT_KM)}/km routier.
       Dimanches et jours fériés : +${fcfa(MAJORATION_FERIE)}.
     </p>
+    <div class="Bloc-info">
+      <h2>Simulateur de frais</h2>
+      <select class="champ" id="sim-taille">
+        ${Object.keys(TAILLES).map((t) => `<option value="${t}">${t} — ${TAILLES[t]}</option>`).join("")}
+      </select>
+      <select class="champ" id="sim-zone">
+        ${ZONES.map((z) => `<option value="${z.id}">${z.nom}</option>`).join("")}
+      </select>
+      <input class="champ" id="sim-km" type="number" min="0" placeholder="Km au-delà de la zone (optionnel)">
+      <label class="case"><input type="checkbox" id="sim-ferie"> Dimanche ou jour férié (+${fcfa(MAJORATION_FERIE)})</label>
+      <div class="resultat-sim" id="sim-total">—</div>
+    </div>
   `;
 }
 
@@ -402,7 +459,7 @@ const app = document.getElementById("app");
 
 function rendre() {
   const btnBack = document.getElementById("btn-back");
-  btnBack.style.visibility = vue === "home" || vue === "orders" || vue === "tarifs" ? "hidden" : "visible";
+  btnBack.style.visibility = ["home", "orders", "tarifs", "vendre"].includes(vue) ? "hidden" : "visible";
 
   if (vue === "home") app.innerHTML = vueAccueil();
   else if (vue === "annonce") app.innerHTML = vueAnnonce(annonceCourante);
@@ -410,18 +467,37 @@ function rendre() {
   else if (vue === "commande") app.innerHTML = vueCommande(commandeOuverte);
   else if (vue === "orders") app.innerHTML = vueCommandes();
   else if (vue === "tarifs") app.innerHTML = vueTarifs();
+  else if (vue === "vendre") app.innerHTML = vueVendre();
 
   document.querySelectorAll(".topnav button").forEach((b) =>
     b.classList.toggle("active", b.dataset.nav === vue || (b.dataset.nav === "home" && vue === "annonce"))
   );
   window.scrollTo(0, 0);
+  if (vue === "tarifs") majSimulateur();
   sauverEtat();
+}
+
+function majSimulateur() {
+  const sortie = document.getElementById("sim-total");
+  if (!sortie) return;
+  const taille = document.getElementById("sim-taille").value;
+  const zoneId = document.getElementById("sim-zone").value;
+  const km = document.getElementById("sim-km").value;
+  const ferie = document.getElementById("sim-ferie").checked;
+  const zone = ZONES.find((z) => z.id === zoneId);
+  const base = TARIFS[zoneId][taille];
+  const total = fraisSimules(taille, zoneId, km, ferie);
+  const details = [];
+  if (parseInt(km, 10) > 0) details.push(`${fcfa(parseInt(km, 10) * SUPPLEMENT_KM)} de km en plus`);
+  if (ferie) details.push(`${fcfa(MAJORATION_FERIE)} jour férié`);
+  sortie.textContent = `${fcfa(total)} — ${taille} vers ${zone.nom.replace(" (pilote)", "")}` +
+    (details.length ? ` (dont ${details.join(" + ")})` : ` (base ${fcfa(base)})`);
 }
 
 let commandeOuverte = null;
 
 function ouvrirAnnonce(id) {
-  annonceCourante = ANNONCES.find((a) => a.id === id);
+  annonceCourante = toutesAnnonces().find((a) => a.id === id);
   vue = "annonce";
   rendre();
 }
@@ -432,7 +508,7 @@ function dateCourte() {
 }
 
 document.body.addEventListener("click", (e) => {
-  const cible = e.target.closest("[data-nav], [data-zone], [data-annonce], [data-commande], [data-moyen], #btn-back, #btn-payer, #btn-confirmer, #btn-confirmer-reception, #btn-signaler, #btn-avis");
+  const cible = e.target.closest("[data-nav], [data-zone], [data-annonce], [data-commande], [data-moyen], #btn-back, #btn-payer, #btn-confirmer, #btn-confirmer-reception, #btn-signaler, #btn-avis, #btn-publier");
   if (!cible) return;
 
   if (cible.id === "btn-back") {
@@ -488,12 +564,47 @@ document.body.addEventListener("click", (e) => {
       commandeOuverte.etape = 5;
       rendre();
     }
+  } else if (cible.id === "btn-publier") {
+    const titre = document.getElementById("v-titre").value.trim();
+    const prix = parseInt(document.getElementById("v-prix").value, 10);
+    const taille = document.getElementById("v-taille").value;
+    const desc = document.getElementById("v-desc").value.trim();
+    const offerte = document.getElementById("v-offerte").checked;
+    if (!titre || !Number.isFinite(prix) || prix < 100) {
+      alert("Indiquez un titre et un prix valide (au moins 100 FCFA).");
+      return;
+    }
+    annoncesUtilisateur.push({
+      id: "u" + ++compteurAnnonces,
+      titre,
+      prix,
+      taille,
+      zone: zoneActive,
+      vendeur: "v4",
+      categorie: "autre",
+      livrable: true,
+      livraisonOfferte: offerte,
+      verifieDepot: false,
+      desc: desc || "Description à compléter par le vendeur.",
+      photosVendeur: { fond: "linear-gradient(135deg,#a78bfa,#6d28d9)", texte: "Photo du vendeur — à charger" },
+      photosEquipe: [],
+    });
+    alert("Annonce publiée ! Elle apparaît en haut de la liste avec le badge « Non certifié » jusqu'au passage de l'équipe.");
+    vue = "home";
+    rendre();
   } else if (cible.id === "btn-avis") {
     const texte = document.getElementById("avis-texte").value.trim();
     if (!texte) return;
     commandeOuverte.avis = { note: 5, texte };
     rendre();
   }
+});
+
+app.addEventListener("input", () => {
+  if (vue === "tarifs") majSimulateur();
+});
+app.addEventListener("change", () => {
+  if (vue === "tarifs") majSimulateur();
 });
 
 chargerEtat();
